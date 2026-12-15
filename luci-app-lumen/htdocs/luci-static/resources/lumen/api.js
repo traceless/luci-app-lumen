@@ -530,15 +530,25 @@ function applyIfDirty() {
 
 /* 部分主题（如 maofan）把 .cbi-section-create 从 inline-flex 改成 flex，
  * 叠加 bootstrap 的 `.cbi-section-create > * { flex:1 1 auto }` 会让
- * “添加规则/添加证书”按钮拉满整行，这里恢复为内容宽度 */
+ * “添加规则/添加证书”按钮拉满整行。
+ * 这里用注入的 CSS 类修正：保存后 LuCI 会重建 section 的 DOM，内联样式会丢，
+ * 而类名挂在视图根节点上（重渲染时复用同一个节点），所以样式能一直生效。 */
+var ADD_BTN_STYLE_ID = 'lumen-add-btn-style';
+
+var ADD_BTN_CSS = [
+	'.lumen-addbtn .cbi-section-create{display:inline-flex;',
+	'flex-wrap:wrap;align-items:center;}',
+	'.lumen-addbtn .cbi-section-create > *{flex:0 0 auto;width:auto;min-width:0;}'
+].join('');
+
 function normalizeAddButtons(node) {
-	if (!node || !node.querySelectorAll)
+	if (!node || !node.classList)
 		return node;
-	node.querySelectorAll('.cbi-section-create > .cbi-button-add').forEach(function(btn) {
-		btn.style.flex = '0 0 auto';
-		btn.style.width = 'auto';
-		btn.style.minWidth = '0';
-	});
+	if (!document.getElementById(ADD_BTN_STYLE_ID)) {
+		var styleEl = E('style', { 'id': ADD_BTN_STYLE_ID }, ADD_BTN_CSS);
+		(document.head || document.body).appendChild(styleEl);
+	}
+	node.classList.add('lumen-addbtn');
 	return node;
 }
 
