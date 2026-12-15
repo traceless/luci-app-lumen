@@ -519,6 +519,7 @@ static void queue_simple_http_response(proxy_conn_t *c, int code, const char *st
 		"Server: Lumen/" LUMEN_VERSION "\r\n"
 		"Connection: close\r\n"
 		"Content-Length: %zu\r\n"
+		"X-Content-Type-Options: nosniff\r\n"
 		"%s"
 		"\r\n%s",
 		code, status, blen, extra_hdrs ? extra_hdrs : "", body ? body : "");
@@ -1012,6 +1013,8 @@ static void accept_proxy_conn(int epfd, proxy_listener_t *ln)
 		int cfd = accept(ln->fd, (struct sockaddr *)&peer, &plen);
 		if (cfd < 0) {
 			if (errno == EINTR) continue;
+			if (errno == EMFILE || errno == ENFILE)
+				lumen_fd_pressure_relief(ln->fd);
 			break;
 		}
 		lumen_set_nonblock_cloexec(cfd);

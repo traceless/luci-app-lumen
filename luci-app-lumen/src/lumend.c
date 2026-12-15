@@ -27,6 +27,22 @@ static volatile sig_atomic_t g_stop_flag = 0;
 static volatile sig_atomic_t g_reload_flag = 0;
 static char g_log_path[256] = LUMEN_DEFAULT_LOG;
 
+/* fd 耗尽（EMFILE/ENFILE）时的预留位：先释放它接受一个连接再关闭，
+ * 让 level-triggered epoll 不会因监听 fd 持续可读而 100% CPU 空转 */
+static int g_reserve_fd = -1;
+
+void lumen_fd_pressure_relief(int listen_fd)
+{
+	if (g_reserve_fd >= 0) {
+		close(g_reserve_fd);
+		g_reserve_fd = -1;
+	}
+	int tmp = accept(listen_fd, NULL, NULL);
+	if (tmp >= 0)
+		close(tmp);
+	g_reserve_fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
+}
+
 typedef struct defer_node {
 	void *ptr;
 	void (*dtor)(void *);
@@ -713,6 +729,8 @@ int main(int argc, char **argv)
 		free_config_contents(&init_cfg);
 		return 1;
 	}
+
+	g_reserve_fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
 
 	if (pid_path && pid_path[0]) {
 		FILE *pf = fopen(pid_path, "w");

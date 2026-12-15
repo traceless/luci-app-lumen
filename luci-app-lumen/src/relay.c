@@ -246,6 +246,8 @@ static void accept_tcp_relay(int epfd, relay_listener_t *ln)
 		int cfd = accept(ln->tcp_fd, (struct sockaddr *)&peer, &plen);
 		if (cfd < 0) {
 			if (errno == EINTR) continue;
+			if (errno == EMFILE || errno == ENFILE)
+				lumen_fd_pressure_relief(ln->tcp_fd);
 			break;
 		}
 		lumen_set_nonblock_cloexec(cfd);

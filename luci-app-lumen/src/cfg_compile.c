@@ -132,7 +132,7 @@ static void uci_opt_csv(struct uci_context *ctx, struct uci_section *s, const ch
 				if (p == e->name && off > 0 && out[off - 1] != ',')
 					out[off++] = ',';
 				if (off + 1 >= out_sz) break;
-				char c = (*p == ' ' || *p == ';' || *p == '\t') ? ',' : *p;
+				char c = (*p == ' ' || *p == ';' || *p == '\t' || *p == '\n' || *p == '\r') ? ',' : *p;
 				out[off++] = c;
 			}
 		}
@@ -1248,7 +1248,7 @@ int lumen_cmd_compile(void)
 		bool strip_pfx = uci_opt_bool(ctx, s, "strip_prefix", false);
 		const char *pmode = uci_opt_str(ctx, s, "mode", "proxy");
 		const char *burl = uci_opt_str(ctx, s, "backend_url", "");
-		bool tls_insec = uci_opt_bool(ctx, s, "tls_insecure", true);
+		bool tls_insec = uci_opt_bool(ctx, s, "tls_insecure", false);
 		sanitize_tsv_field(uci_opt_str(ctx, s, "redirect_target", "-"), rtarget, sizeof(rtarget));
 		int rcode = atoi(uci_opt_str(ctx, s, "redirect_code", "301"));
 		sanitize_tsv_field(uci_opt_str(ctx, s, "host_override", "-"), hover, sizeof(hover));

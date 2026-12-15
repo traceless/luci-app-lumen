@@ -354,7 +354,8 @@ import_backup() {
 	fi
 
 	local entry clean
-	for entry in $list; do
+	while IFS= read -r entry; do
+		[ -n "$entry" ] || continue
 		clean="${entry#./}"
 		clean="${clean#/}"
 		case "$clean" in
@@ -369,7 +370,9 @@ import_backup() {
 				break
 				;;
 		esac
-	done
+	done <<EOF
+$list
+EOF
 
 	if [ -n "$bad" ]; then
 		rm -f "$src_file"
@@ -377,9 +380,13 @@ import_backup() {
 		return 1
 	fi
 
-	local stage="/tmp/lumen_restore_stage.$$"
-	rm -rf "$stage"
-	mkdir -p "$stage"
+	local stage
+	stage="$(mktemp -d /tmp/lumen_restore.XXXXXX 2>/dev/null)"
+	if [ -z "$stage" ] || [ ! -d "$stage" ]; then
+		rm -f "$src_file"
+		printf '{"ok":false,"error":"cannot create staging directory"}\n'
+		return 1
+	fi
 	if ! tar -xzf "$src_file" -C "$stage" 2>/dev/null; then
 		rm -rf "$stage" "$src_file"
 		printf '{"ok":false,"error":"failed to extract archive"}\n'
