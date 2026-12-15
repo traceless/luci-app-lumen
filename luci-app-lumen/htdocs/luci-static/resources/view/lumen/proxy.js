@@ -334,7 +334,7 @@ return view.extend({
 		o.depends('mode', 'proxy');
 
 		return m.render().then(function(formEl) {
-			api.normalizeAddButtons(formEl);
+			api.placeAddButtonsInHeader(formEl);
 			return E('div', {}, [ topHost, formEl ]);
 		});
 	}

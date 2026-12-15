@@ -383,7 +383,7 @@ return view.extend({
 
 		return m.render().then(function(formEl) {
 			api.bindAcmeRenewalLinkage(formEl, 'config');
-			api.normalizeAddButtons(formEl);
+			api.placeAddButtonsInHeader(formEl);
 			return E('div', {}, [ topHost, formEl ]);
 		});
 	}
