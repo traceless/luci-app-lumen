@@ -290,7 +290,7 @@ return view.extend({
 		o.textvalue = renderDdnsLiveCell;
 
 		return m.render().then(function(formEl) {
-			api.placeAddButtonsInHeader(formEl);
+			api.normalizeAddButtons(formEl);
 			return E('div', {}, [ topHost, formEl ]);
 		});
 	}

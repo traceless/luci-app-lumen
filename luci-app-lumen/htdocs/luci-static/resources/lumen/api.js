@@ -528,35 +528,17 @@ function applyIfDirty() {
 	});
 }
 
-/* GridSection 默认把「添加」按钮渲染在表格下方；部分主题（如 maofan）还把
- * `.cbi-section-create` 从 inline-flex 改成 flex，叠加 bootstrap 的
- * `.cbi-section-create > * { flex:1 1 auto }`，让唯一的子按钮拉满整行。
- * 这里用一套只在 lumen 视图生效的网格布局，把按钮放到区块标题右侧并恢复
- * 为内容宽度。改动只发生在 CSS 层，新增/删除条目触发表格重渲染后依然生效。 */
-var ADD_BTN_STYLE_ID = 'lumen-section-add-style';
-
-var ADD_BTN_CSS = [
-	'.lumen-grid .cbi-section{display:grid;',
-	'grid-template-columns:minmax(0,1fr) max-content;',
-	'align-items:center;column-gap:12px;}',
-	'.lumen-grid .cbi-section > h3{grid-column:1;margin-top:0;}',
-	'.lumen-grid .cbi-section > .cbi-section-descr,',
-	'.lumen-grid .cbi-section > .cbi-section-node,',
-	'.lumen-grid .cbi-section > .cbi-section-remove,',
-	'.lumen-grid .cbi-section > em{grid-column:1 / -1;}',
-	'.lumen-grid .cbi-section > .cbi-section-create{grid-column:2;grid-row:1;',
-	'margin:0;justify-self:end;width:auto;display:inline-flex;align-items:center;}',
-	'.lumen-grid .cbi-section > .cbi-section-create > *{flex:0 0 auto;width:auto;min-width:0;}'
-].join('');
-
-function placeAddButtonsInHeader(node) {
-	if (!node || !node.classList)
+/* 部分主题（如 maofan）把 .cbi-section-create 从 inline-flex 改成 flex，
+ * 叠加 bootstrap 的 `.cbi-section-create > * { flex:1 1 auto }` 会让
+ * “添加规则/添加证书”按钮拉满整行，这里恢复为内容宽度 */
+function normalizeAddButtons(node) {
+	if (!node || !node.querySelectorAll)
 		return node;
-	if (!document.getElementById(ADD_BTN_STYLE_ID)) {
-		var styleEl = E('style', { 'id': ADD_BTN_STYLE_ID }, ADD_BTN_CSS);
-		(document.head || document.body).appendChild(styleEl);
-	}
-	node.classList.add('lumen-grid');
+	node.querySelectorAll('.cbi-section-create > .cbi-button-add').forEach(function(btn) {
+		btn.style.flex = '0 0 auto';
+		btn.style.width = 'auto';
+		btn.style.minWidth = '0';
+	});
 	return node;
 }
 
@@ -740,5 +722,5 @@ return baseclass.extend({
 	renderStatusBar: renderStatusBar,
 	triggerBackupDownload: triggerBackupDownload,
 	triggerBackupRestore: triggerBackupRestore,
-	placeAddButtonsInHeader: placeAddButtonsInHeader
+	normalizeAddButtons: normalizeAddButtons
 });
