@@ -528,6 +528,20 @@ function applyIfDirty() {
 	});
 }
 
+/* 部分主题（如 maofan）把 .cbi-section-create 从 inline-flex 改成 flex，
+ * 叠加 bootstrap 的 `.cbi-section-create > * { flex:1 1 auto }` 会让
+ * “添加规则/添加证书”按钮拉满整行，这里恢复为内容宽度 */
+function normalizeAddButtons(node) {
+	if (!node || !node.querySelectorAll)
+		return node;
+	node.querySelectorAll('.cbi-section-create > .cbi-button-add').forEach(function(btn) {
+		btn.style.flex = '0 0 auto';
+		btn.style.width = 'auto';
+		btn.style.minWidth = '0';
+	});
+	return node;
+}
+
 function statusSignature(st) {
 	if (!st) return '';
 	try {
@@ -707,5 +721,6 @@ return baseclass.extend({
 	statusSignature: statusSignature,
 	renderStatusBar: renderStatusBar,
 	triggerBackupDownload: triggerBackupDownload,
-	triggerBackupRestore: triggerBackupRestore
+	triggerBackupRestore: triggerBackupRestore,
+	normalizeAddButtons: normalizeAddButtons
 });
