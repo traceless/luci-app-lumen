@@ -231,6 +231,68 @@ void lumen_format_addr(const struct sockaddr_storage *ss, char *ip_buf, size_t i
 	}
 }
 
+/* ---- DNS 结果缓存 ----
+ * 解析是同步 getaddrinfo，直接在事件循环里做会阻塞所有连接；
+ * 用带 TTL 的进程内缓存把稳态下的解析次数降到 0，失败结果做短期负缓存。 */
+#define LUMEN_DNS_CACHE_MAX 32
+#define LUMEN_DNS_TTL_OK   300
+#define LUMEN_DNS_TTL_FAIL 5
+
+typedef struct {
+	char host[128];
+	int family;
+	bool ok;
+	time_t expires;
+	struct sockaddr_storage addr;
+	socklen_t addr_len;
+} lumen_dns_entry_t;
+
+static lumen_dns_entry_t g_dns_cache[LUMEN_DNS_CACHE_MAX];
+static size_t g_dns_cache_count;
+
+static lumen_dns_entry_t *dns_cache_lookup(const char *host, int family)
+{
+	for (size_t i = 0; i < g_dns_cache_count; i++) {
+		if (g_dns_cache[i].family == family && strcasecmp(g_dns_cache[i].host, host) == 0)
+			return &g_dns_cache[i];
+	}
+	return NULL;
+}
+
+static void dns_cache_store(const char *host, int family, const struct sockaddr *addr,
+                            socklen_t len, bool ok)
+{
+	lumen_dns_entry_t *e = dns_cache_lookup(host, family);
+	if (!e) {
+		if (g_dns_cache_count < LUMEN_DNS_CACHE_MAX) {
+			e = &g_dns_cache[g_dns_cache_count++];
+		} else {
+			/* 缓存满时替换最早到期的一条 */
+			e = &g_dns_cache[0];
+			for (size_t i = 1; i < g_dns_cache_count; i++) {
+				if (g_dns_cache[i].expires < e->expires)
+					e = &g_dns_cache[i];
+			}
+		}
+	}
+	snprintf(e->host, sizeof(e->host), "%s", host);
+	e->family = family;
+	e->ok = ok;
+	e->expires = time(NULL) + (ok ? LUMEN_DNS_TTL_OK : LUMEN_DNS_TTL_FAIL);
+	if (ok && addr && len > 0 && len <= (socklen_t)sizeof(e->addr)) {
+		memcpy(&e->addr, addr, len);
+		e->addr_len = len;
+	} else {
+		e->addr_len = 0;
+	}
+}
+
+void lumen_dns_cache_flush(void)
+{
+	g_dns_cache_count = 0;
+	memset(g_dns_cache, 0, sizeof(g_dns_cache));
+}
+
 int lumen_resolve_target(const char *host, uint16_t port, int pref_family, struct sockaddr_storage *out, socklen_t *out_len)
 {
 	memset(out, 0, sizeof(*out));
@@ -264,16 +326,33 @@ int lumen_resolve_target(const char *host, uint16_t port, int pref_family, struc
 		return 0;
 	}
 
+	/* 命中缓存直接返回，避免同步解析阻塞事件循环 */
+	lumen_dns_entry_t *ce = dns_cache_lookup(clean_host, pref_family);
+	if (ce && ce->expires > time(NULL)) {
+		if (!ce->ok || ce->addr_len == 0)
+			return -1;
+		memcpy(out, &ce->addr, ce->addr_len);
+		if (out->ss_family == AF_INET)
+			((struct sockaddr_in *)out)->sin_port = htons(port);
+		else if (out->ss_family == AF_INET6)
+			((struct sockaddr_in6 *)out)->sin6_port = htons(port);
+		*out_len = ce->addr_len;
+		return 0;
+	}
+
 	char pstr[16];
 	snprintf(pstr, sizeof(pstr), "%u", port);
 	struct addrinfo hints, *res = NULL;
 	memset(&hints, 0, sizeof(hints));
 	hints.ai_family = pref_family;
 	hints.ai_socktype = SOCK_STREAM;
-	if (getaddrinfo(clean_host, pstr, &hints, &res) != 0 || !res)
+	if (getaddrinfo(clean_host, pstr, &hints, &res) != 0 || !res) {
+		dns_cache_store(clean_host, pref_family, NULL, 0, false);
 		return -1;
+	}
 	memcpy(out, res->ai_addr, res->ai_addrlen);
 	*out_len = (socklen_t)res->ai_addrlen;
+	dns_cache_store(clean_host, pref_family, res->ai_addr, res->ai_addrlen, true);
 	freeaddrinfo(res);
 	return 0;
 }
@@ -758,6 +837,8 @@ int main(int argc, char **argv)
 			if (load_config_file(conf_path, &ncfg)) {
 				sync_runtime_meta(&rt, &ncfg);
 				snprintf(g_log_path, sizeof(g_log_path), "%s", rt.log_file);
+				/* 配置变更后丢弃解析缓存，避免沿用旧地址 */
+				lumen_dns_cache_flush();
 				lumen_relay_reload(epfd, &ncfg);
 				lumen_proxy_reload(epfd, &ncfg);
 				free_config_contents(&ncfg);

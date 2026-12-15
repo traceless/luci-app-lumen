@@ -229,6 +229,8 @@ bool lumen_acl_check(const lumen_acl_t *acl, const struct sockaddr_storage *peer
 bool lumen_safe_id(const char *s);
 /* fd 耗尽时的缓解：接受并丢弃一个待处理连接，避免 epoll 空转 */
 void lumen_fd_pressure_relief(int listen_fd);
+/* 清空 DNS 解析缓存（配置热加载时调用） */
+void lumen_dns_cache_flush(void);
 void lumen_format_addr(const struct sockaddr_storage *ss, char *ip_buf, size_t ip_len, uint16_t *port_out);
 int lumen_resolve_target(const char *host, uint16_t port, int pref_family, struct sockaddr_storage *out, socklen_t *out_len);
 int lumen_bind_listener(lumen_family_t fam, uint16_t port, int socktype);
