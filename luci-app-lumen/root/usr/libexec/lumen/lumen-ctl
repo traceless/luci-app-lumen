@@ -304,7 +304,8 @@ export_backup() {
 	rm -f "$out_file"
 	umask 0077
 	if tar -czf "$out_file" -C / etc/config/lumen etc/lumen 2>/dev/null; then
-		chmod 0644 "$out_file" 2>/dev/null || true
+		# 归档内含私钥与 DDNS 凭据，仅 root 可读
+		chmod 0600 "$out_file" 2>/dev/null || true
 		local sz="0"
 		sz="$(wc -c < "$out_file" 2>/dev/null | tr -d ' ' || echo 0)"
 		printf '{"ok":true,"path":"%s","bytes":%s}\n' "$out_file" "${sz:-0}"
@@ -332,6 +333,23 @@ import_backup() {
 	if printf '%s\n' "$vlist" | grep -Eq '^[lhbcps]'; then
 		rm -f "$src_file"
 		printf '{"ok":false,"error":"archive contains disallowed symlink or special file"}\n'
+		return 1
+	fi
+
+	# 体积上限：防止高压缩比归档把 /tmp（tmpfs）吃满导致设备 OOM
+	local bsz usz
+	bsz="$(wc -c < "$src_file" 2>/dev/null | tr -d ' ')"
+	case "$bsz" in ''|*[!0-9]*) bsz=0 ;; esac
+	if [ "$bsz" -gt 33554432 ]; then
+		rm -f "$src_file"
+		printf '{"ok":false,"error":"archive too large (limit 32MB)"}\n'
+		return 1
+	fi
+	usz="$(printf '%s\n' "$vlist" | awk '{ s += $3 } END { printf "%d", s + 0 }' 2>/dev/null)"
+	case "$usz" in ''|*[!0-9]*) usz=0 ;; esac
+	if [ "$usz" -gt 67108864 ]; then
+		rm -f "$src_file"
+		printf '{"ok":false,"error":"archive expands too large (limit 64MB)"}\n'
 		return 1
 	fi
 

@@ -225,6 +225,8 @@ void lumen_log(const char *level, const char *fmt, ...) __attribute__((format(pr
 void lumen_defer_free(void *ptr, void (*dtor)(void *));
 bool lumen_parse_cidr(const char *str, lumen_cidr_t *out);
 bool lumen_acl_check(const lumen_acl_t *acl, const struct sockaddr_storage *peer);
+/* 证书 id 白名单校验（该 id 会拼进 /etc/lumen/certs/<id>/ 路径） */
+bool lumen_safe_id(const char *s);
 void lumen_format_addr(const struct sockaddr_storage *ss, char *ip_buf, size_t ip_len, uint16_t *port_out);
 int lumen_resolve_target(const char *host, uint16_t port, int pref_family, struct sockaddr_storage *out, socklen_t *out_len);
 int lumen_bind_listener(lumen_family_t fam, uint16_t port, int socktype);

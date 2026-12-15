@@ -347,6 +347,12 @@ static int issue_one_cert_once(struct uci_context *ctx, struct uci_package *pkg,
 	const char *cid = s->e.name;
 	if (did_renew) *did_renew = false;
 
+	if (!lumen_safe_id(cid)) {
+		if (err && err_sz)
+			snprintf(err, err_sz, "invalid certificate id");
+		return -1;
+	}
+
 	char cdir[256], cert_pem[280], key_pem[280];
 	snprintf(cdir, sizeof(cdir), "%s/certs/%s", LUMEN_ETC_DIR, cid);
 	snprintf(cert_pem, sizeof(cert_pem), "%s/fullchain.pem", cdir);

@@ -1355,6 +1355,8 @@ int lumen_cmd_compile(void)
 	fclose(fconf);
 	fclose(fnft_in);
 	fclose(fnft_fwd);
+	/* lumend.conf 可能含 Basic Auth 凭据与自定义头，仅 root 可读 */
+	chmod(conf_tmp, 0600);
 	rename(conf_tmp, LUMEN_DEFAULT_CONF);
 	rename(fwin_tmp, LUMEN_NFT_FW4_IN);
 	rename(fwfwd_tmp, LUMEN_NFT_FW4_FWD);
@@ -1406,6 +1408,12 @@ int lumen_cmd_save_manual_cert(const char *id, const char *cert_tmp, const char 
 {
 	if (!id || !id[0] || !cert_tmp || !key_tmp) {
 		puts("{\"ok\":false,\"error\":\"invalid arguments\"}");
+		return 1;
+	}
+	if (!lumen_safe_id(id)) {
+		unlink(cert_tmp);
+		unlink(key_tmp);
+		puts("{\"ok\":false,\"error\":\"invalid certificate id\"}");
 		return 1;
 	}
 	char domains[LUMEN_MAX_CERT_DOMAINS][128];

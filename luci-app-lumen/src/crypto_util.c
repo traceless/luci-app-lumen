@@ -42,6 +42,19 @@ static int hex_nibble(char c)
 	return -1;
 }
 
+/* 证书 id 会直接拼进 /etc/lumen/certs/<id>/ 与状态文件键名，
+ * 只允许字母数字、下划线、连字符，长度 1..32，杜绝路径穿越 */
+bool lumen_safe_id(const char *s)
+{
+	if (!s || !s[0] || strlen(s) > 32)
+		return false;
+	for (const char *p = s; *p; p++) {
+		if (!isalnum((unsigned char)*p) && *p != '_' && *p != '-')
+			return false;
+	}
+	return true;
+}
+
 static int hex_decode(const char *hex, uint8_t *out, size_t max_out)
 {
 	size_t slen = strlen(hex);
