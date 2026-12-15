@@ -1,6 +1,6 @@
 {
 	"admin/services/lumen": {
-		"title": "Lumen 流明",
+		"title": "Lumen",
 		"order": 59,
 		"action": {
 			"type": "firstchild"

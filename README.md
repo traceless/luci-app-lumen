@@ -11,12 +11,6 @@ Lumen 是 LuCI 的轻量级边缘网关插件，纯 C 实现的 `lumend` 守护�
 移植自 [fxfall/ZWRT](https://github.com/fxfall/ZWRT) 的 `package/fxfall/luci-app-lumen`
 （v1.2.1-r6，MIT 许可）。上游代码未做修改，仅重新组织为独立 feed 仓库。
 
-## 命名
-
-`Lumen` 是拉丁语「光」，也是光通量单位（流明，lm），解剖学中还指「管腔、通道」。
-插件的作用正是把外部的域名/证书/HTTPS 引到内网，因此菜单显示为 **Lumen 流明**：
-保留英文名便于对照上游，加上中文含义便于识别。包名、配置路径与服务名仍为 `lumen`。
-
 原项目面向中兴 ZX279133/ZX279132 平台；本包只使用 fw4 的
 `/usr/share/nftables.d/chain-pre/{input,forward}` 注入机制与标准 OpenWrt 接口，
 因此可运行在其它已支持该机制的 ImmortalWrt 25.12 设备上（如 MT7981/MT7986）。
