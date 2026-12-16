@@ -120,10 +120,6 @@ endef
 define Package/luci-app-lumen/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] || {
-	rm -f /usr/share/nftables.d/chain-pre/input_wan/96-lumen.nft \
-	      /usr/share/nftables.d/chain-pre/forward_wan/96-lumen.nft \
-	      /usr/libexec/rpcd/luci.lumen \
-	      /www/luci-static/resources/view/lumen/overview.js 2>/dev/null || true
 	rm -f /tmp/luci-indexcache.*
 	rm -rf /tmp/luci-modulecache/
 	if [ -x /etc/uci-defaults/99-lumen-ucitrack ]; then

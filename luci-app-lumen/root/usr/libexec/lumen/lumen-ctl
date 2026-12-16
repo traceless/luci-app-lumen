@@ -18,7 +18,6 @@ NFT_FW4_IN="/var/run/lumen/fw4-input.nft"
 NFT_FW4_FWD="/var/run/lumen/fw4-forward.nft"
 FW4_LOCK_FILE="/var/run/fw4.lock"
 FW4_INCLUDE_SCRIPT="/usr/libexec/lumen/fw4-include.sh"
-CRON_FILE="/etc/crontabs/root"
 
 mkdir -p "$RUNTIME_DIR" "$RUNTIME_DIR/acme-http01" "$ETC_DIR/certs" "$ETC_DIR/accounts" "$ETC_DIR/state"
 
@@ -68,9 +67,6 @@ is_acme_locked() {
 }
 
 ensure_fw4_hooks() {
-	rm -f /usr/share/nftables.d/chain-pre/input_wan/96-lumen.nft \
-	      /usr/share/nftables.d/chain-pre/forward_wan/96-lumen.nft 2>/dev/null || true
-
 	mkdir -p /usr/share/nftables.d/chain-pre/input /usr/share/nftables.d/chain-pre/forward 2>/dev/null || true
 	ln -sfn "$NFT_FW4_IN" /usr/share/nftables.d/chain-pre/input/96-lumen.nft 2>/dev/null || true
 	ln -sfn "$NFT_FW4_FWD" /usr/share/nftables.d/chain-pre/forward/96-lumen.nft 2>/dev/null || true
@@ -110,8 +106,6 @@ reconcile_fw4_locked() {
 	if nft list table inet fw4 >/dev/null 2>&1; then
 		append_lumen_delete_handles input "$batch"
 		append_lumen_delete_handles forward "$batch"
-		append_lumen_delete_handles input_wan "$batch"
-		append_lumen_delete_handles forward_wan "$batch"
 
 		if [ -s "$NFT_FW4_IN" ] && nft list chain inet fw4 input >/dev/null 2>&1; then
 			while IFS= read -r line; do
@@ -142,8 +136,6 @@ teardown_fw4_locked() {
 	if nft list table inet fw4 >/dev/null 2>&1; then
 		append_lumen_delete_handles input "$batch"
 		append_lumen_delete_handles forward "$batch"
-		append_lumen_delete_handles input_wan "$batch"
-		append_lumen_delete_handles forward_wan "$batch"
 		if [ -s "$batch" ]; then
 			nft -f "$batch" >/dev/null 2>&1 || true
 		fi
@@ -187,62 +179,6 @@ teardown_dataplane() {
 	nft delete table inet lumen >/dev/null 2>&1 || true
 	rm -f "$NFT_MAIN"
 	with_fw4_lock teardown_fw4_locked || rm -f "$NFT_FW4_IN" "$NFT_FW4_FWD"
-	remove_cron
-}
-
-setup_cron() {
-	local enabled interval auto_renew renew_days renew_cycle step_days changed=0
-	enabled="$(uci -q get lumen.config.enabled || echo '0')"
-	interval="$(uci -q get lumen.config.ddns_interval || echo '5')"
-	auto_renew="$(uci -q get lumen.config.acme_auto_renew || echo '1')"
-	renew_days="$(uci -q get lumen.config.acme_renew_days || true)"
-	renew_cycle="$(uci -q get lumen.config.acme_renew_cycle || true)"
-
-	case "$interval" in ''|*[!0-9]*) interval=5 ;; esac
-	[ "$interval" -lt 1 ] && interval=1
-	[ "$interval" -gt 59 ] && interval=30
-
-	if [ -z "$renew_days" ] && [ -n "$renew_cycle" ]; then
-		case "$renew_cycle" in *[!0-9]*) renew_cycle=60 ;; esac
-		renew_days=$((90 - renew_cycle))
-	fi
-	case "$renew_days" in ''|*[!0-9]*) renew_days=30 ;; esac
-	[ "$renew_days" -lt 7 ] && renew_days=7
-	[ "$renew_days" -gt 83 ] && renew_days=83
-
-	if [ "$renew_days" -ge 25 ]; then
-		step_days=5
-	elif [ "$renew_days" -ge 14 ]; then
-		step_days=3
-	else
-		step_days=2
-	fi
-
-	mkdir -p /etc/crontabs
-	touch "$CRON_FILE"
-	if grep -q '/usr/libexec/lumen/lumen-ctl' "$CRON_FILE" 2>/dev/null; then
-		sed -i '\|/usr/libexec/lumen/lumen-ctl|d' "$CRON_FILE"
-		changed=1
-	fi
-
-	if [ "$enabled" = "1" ]; then
-		printf '*/%s * * * * /usr/libexec/lumen/lumen-ctl ddns-sync >/dev/null 2>&1\n' "$interval" >> "$CRON_FILE"
-		if [ "$auto_renew" != "0" ]; then
-			printf '18 3 */%s * * /usr/libexec/lumen/lumen-ctl acme-renew-all --cron >/dev/null 2>&1\n' "$step_days" >> "$CRON_FILE"
-		fi
-		changed=1
-	fi
-
-	if [ "$changed" -eq 1 ] && [ -x /etc/init.d/cron ]; then
-		/etc/init.d/cron reload >/dev/null 2>&1 || /etc/init.d/cron restart >/dev/null 2>&1 || true
-	fi
-}
-
-remove_cron() {
-	if [ -f "$CRON_FILE" ] && grep -q '/usr/libexec/lumen/lumen-ctl' "$CRON_FILE" 2>/dev/null; then
-		sed -i '\|/usr/libexec/lumen/lumen-ctl|d' "$CRON_FILE"
-		[ -x /etc/init.d/cron ] && /etc/init.d/cron reload >/dev/null 2>&1 || true
-	fi
 }
 
 acme_issue_worker() {
@@ -425,9 +361,6 @@ case "${1:-status}" in
 		;;
 	down)
 		teardown_dataplane
-		;;
-	setup-cron)
-		setup_cron
 		;;
 	on-ifup)
 		enabled="$(uci -q get lumen.config.enabled || echo '0')"
