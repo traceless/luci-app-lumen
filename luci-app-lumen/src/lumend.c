@@ -3,6 +3,7 @@
  * lumend.c - Main event loop, config loader, CIDR ACLs, telemetry & CLI entry
  */
 #include "lumend.h"
+#include "sched.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -827,6 +828,8 @@ int main(int argc, char **argv)
 	lumen_log("INFO", "lumend %s started (relays=%d, proxy_rules=%d, certs=%d)",
 		LUMEN_VERSION, rt.relay_count, rt.proxy_count, rt.cert_count);
 
+	lumen_sched_init();
+
 	struct epoll_event events[128];
 	time_t last_tick = time(NULL);
 
@@ -845,6 +848,7 @@ int main(int argc, char **argv)
 				flush_deferred_frees();
 				write_stats_snapshot(&rt);
 				lumen_log("INFO", "hot-reloaded configuration & TLS certificates");
+				lumen_sched_reload();
 			} else {
 				free_config_contents(&ncfg);
 				lumen_log("ERR", "hot-reload skipped: failed to parse %s", conf_path);
@@ -872,12 +876,14 @@ int main(int argc, char **argv)
 			last_tick = now;
 			lumen_relay_sweep(epfd, now, rt.tcp_idle_sec, rt.udp_idle_sec);
 			lumen_proxy_sweep(epfd, now, rt.tcp_idle_sec);
+			lumen_sched_tick();
 			flush_deferred_frees();
 			write_stats_snapshot(&rt);
 		}
 	}
 
 	lumen_log("INFO", "lumend shutting down");
+	lumen_sched_shutdown();
 	lumen_relay_shutdown(epfd);
 	lumen_proxy_shutdown(epfd);
 	flush_deferred_frees();

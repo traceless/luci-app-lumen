@@ -4,7 +4,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-lumen
 PKG_VERSION:=1.2.1
-PKG_RELEASE:=6
+PKG_RELEASE:=7
 PKG_LICENSE:=MIT
 
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
@@ -47,7 +47,8 @@ LUMEN_SRCS := \
 	dns_cloud_b.c \
 	dns_rest.c \
 	cfg_compile.c \
-	acme_ddns.c
+	acme_ddns.c \
+	sched.c
 
 define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)

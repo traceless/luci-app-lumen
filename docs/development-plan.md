@@ -83,7 +83,7 @@
 
 ### 7. 定时任务
 
-不自研调度器，复用系统 cron；仅在界面提供入口跳转到「系统 → 计划任务」。
+已实现内置调度器（`src/sched.c`）：到点 `fork + exec lumend <子命令>`，与 `lumen-ctl` 共用 flock 互斥，不占用主事件循环；默认不再写系统 cron（`lumen-ctl setup-cron` 保留为手动兜底）。
 
 ### 8. DDNS 多网卡 / 多地址
 

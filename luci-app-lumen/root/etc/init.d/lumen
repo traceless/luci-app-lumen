@@ -26,7 +26,8 @@ start_service() {
 
 	mkdir -p "$RUNTIME_DIR" "$RUNTIME_DIR/acme-http01" /etc/lumen/certs /etc/lumen/accounts /etc/lumen/state
 	need_daemon="$("$CTL" apply-dataplane 2>/dev/null || echo '0')"
-	"$CTL" setup-cron >/dev/null 2>&1 || true
+	# 周期任务由 lumend 内置调度器负责（sched.c），这里清理历史版本写入的 cron 条目
+	"$CTL" remove-cron >/dev/null 2>&1 || true
 
 	if [ "$need_daemon" = "1" ] && [ -x "$LUMEND" ]; then
 		procd_open_instance "daemon"
