@@ -157,8 +157,8 @@ return view.extend({
 				var dl = Number(info.days_left);
 				var de = (info.days_elapsed != null) ? Number(info.days_elapsed) : null;
 				var autoOn = (uci.get('lumen', 'config', 'acme_auto_renew') !== '0');
-				var rdays = parseInt(uci.get('lumen', 'config', 'acme_renew_days') || '30', 10) || 30;
-				var cyc = parseInt(uci.get('lumen', 'config', 'acme_renew_cycle') || String(90 - rdays), 10) || (90 - rdays);
+				var cyc = parseInt(uci.get('lumen', 'config', 'acme_renew_cycle') || '60', 10) || 60;
+				var rdays = Math.max(7, Math.min(83, 90 - cyc));
 				var tipParts = [];
 				if (de != null)
 					tipParts.push(_('已签发 ') + de + _(' 天'));
@@ -382,7 +382,6 @@ return view.extend({
 		api.addAcmeRenewalOptions(sr, form, null);
 
 		return m.render().then(function(formEl) {
-			api.bindAcmeRenewalLinkage(formEl, 'config');
 			api.normalizeAddButtons(formEl);
 			return E('div', {}, [ topHost, formEl ]);
 		});

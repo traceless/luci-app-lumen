@@ -359,18 +359,17 @@ static int issue_one_cert_once(struct uci_context *ctx, struct uci_package *pkg,
 	snprintf(key_pem, sizeof(key_pem), "%s/privkey.pem", cdir);
 
 	if (!force && access(cert_pem, R_OK) == 0) {
-		int rdays = 30;
 		int cycle_days = 60;
 		struct uci_section *ms = uci_lookup_section(ctx, pkg, "config");
 		if (ms) {
-			rdays = atoi(uci_str(ctx, ms, "acme_renew_days", "30"));
-			if (rdays < 7) rdays = 7;
-			if (rdays > 83) rdays = 83;
-			const char *cyc_s = uci_lookup_option_string(ctx, ms, "acme_renew_cycle");
-			cycle_days = (cyc_s && cyc_s[0]) ? atoi(cyc_s) : (90 - rdays);
-			if (cycle_days < 7) cycle_days = 7;
-			if (cycle_days > 83) cycle_days = 83;
+			int c = atoi(uci_str(ctx, ms, "acme_renew_cycle", "60"));
+			if (c >= 7 && c <= 83)
+				cycle_days = c;
 		}
+		/* 标准 90 天证书：使用满 cycle_days 天 ≈ 剩余 90-cycle_days 天 */
+		int rdays = 90 - cycle_days;
+		if (rdays < 7) rdays = 7;
+		if (rdays > 83) rdays = 83;
 		struct json_object *ci = lumen_cert_info_json(cert_pem);
 		struct json_object *dl_o = NULL, *de_o = NULL, *nb_o = NULL, *na_o = NULL;
 		long days_left = (json_object_object_get_ex(ci, "days_left", &dl_o) && dl_o) ? (long)json_object_get_int64(dl_o) : -1;

@@ -334,99 +334,11 @@ function addAcmeRenewalOptions(sec, formMod, tabName) {
 	oAuto.rmempty = false;
 
 	var oCycle = addOpt(formMod.Value, 'acme_renew_cycle', _('续签间隔天数 (每多少天续签)'),
-		_('按标准 90 天证书有效期与下方“到期前自动续签天数”实时联动（默认每 60 天续签一次 = 到期前 30 天续签）。'));
+		_('按标准 90 天有效期计算，使用满该天数即续签（默认 60 天 ≈ 到期前 30 天）。'));
 	oCycle.datatype = 'range(7,83)';
 	oCycle.default = '60';
 	oCycle.rmempty = false;
 	oCycle.depends('acme_auto_renew', '1');
-	oCycle.cfgvalue = function(section_id) {
-		var cyc = uci.get('lumen', section_id, 'acme_renew_cycle');
-		if (cyc != null && cyc !== '')
-			return cyc;
-		var rd = parseInt(uci.get('lumen', section_id, 'acme_renew_days') || '30', 10);
-		if (isFinite(rd) && rd >= 7 && rd <= 83)
-			return String(90 - rd);
-		return '60';
-	};
-	oCycle.write = function(section_id, formvalue) {
-		var cyc = Math.max(7, Math.min(83, parseInt(formvalue, 10) || 60));
-		uci.set('lumen', section_id, 'acme_renew_cycle', String(cyc));
-		uci.set('lumen', section_id, 'acme_renew_days', String(90 - cyc));
-	};
-
-	var oDays = addOpt(formMod.Value, 'acme_renew_days', _('证书到期前自动续签天数'),
-		_('当证书剩余有效期小于等于该天数时触发自动续签，修改任一数值另一项自动同步为 90 - 天数。'));
-	oDays.datatype = 'range(7,83)';
-	oDays.default = '30';
-	oDays.rmempty = false;
-	oDays.depends('acme_auto_renew', '1');
-	oDays.cfgvalue = function(section_id) {
-		var rd = uci.get('lumen', section_id, 'acme_renew_days');
-		if (rd != null && rd !== '')
-			return rd;
-		var cyc = parseInt(uci.get('lumen', section_id, 'acme_renew_cycle') || '60', 10);
-		if (isFinite(cyc) && cyc >= 7 && cyc <= 83)
-			return String(90 - cyc);
-		return '30';
-	};
-	oDays.write = function(section_id, formvalue) {
-		var rd = Math.max(7, Math.min(83, parseInt(formvalue, 10) || 30));
-		uci.set('lumen', section_id, 'acme_renew_days', String(rd));
-		uci.set('lumen', section_id, 'acme_renew_cycle', String(90 - rd));
-	};
-}
-
-function bindAcmeRenewalLinkage(rootEl, sectionId) {
-	if (!rootEl)
-		return;
-	sectionId = sectionId || 'config';
-	var cycleInputId = 'widget.cbid.lumen.' + sectionId + '.acme_renew_cycle';
-	var daysInputId = 'widget.cbid.lumen.' + sectionId + '.acme_renew_days';
-	var cycleWrapId = 'cbid.lumen.' + sectionId + '.acme_renew_cycle';
-	var daysWrapId = 'cbid.lumen.' + sectionId + '.acme_renew_days';
-	var syncing = false;
-
-	var onFieldEdit = function(ev) {
-		if (syncing || !ev || !ev.target)
-			return;
-		var tid = ev.target.id;
-		if (tid !== cycleInputId && tid !== daysInputId)
-			return;
-
-		var n = parseInt(String(ev.target.value || '').trim(), 10);
-		if (!isFinite(n) || n < 7 || n > 83)
-			return;
-
-		var partnerWrapId = (tid === cycleInputId) ? daysWrapId : cycleWrapId;
-		var partnerInputId = (tid === cycleInputId) ? daysInputId : cycleInputId;
-		var dstWrap = document.getElementById(partnerWrapId);
-		var dstInput = document.getElementById(partnerInputId) || (dstWrap && dstWrap.querySelector('input'));
-		if (!dstInput)
-			return;
-
-		var target = String(90 - n);
-		if (String(dstInput.value || '').trim() === target)
-			return;
-
-		syncing = true;
-		try {
-			var inst = dstWrap ? dom.findClassInstance(dstWrap) : null;
-			if (inst && typeof inst.setValue === 'function')
-				inst.setValue(target);
-			else
-				dstInput.value = target;
-			if (inst && typeof inst.triggerValidation === 'function')
-				inst.triggerValidation();
-			if (dstWrap)
-				dstWrap.dispatchEvent(new CustomEvent('widget-change', { bubbles: true }));
-		} finally {
-			syncing = false;
-		}
-	};
-
-	[ 'input', 'change', 'keyup' ].forEach(function(evName) {
-		rootEl.addEventListener(evName, onFieldEdit);
-	});
 }
 
 /* Async ACME issuance modal with live 2s stage polling (immune to rpcd 30s timeout) */
@@ -725,7 +637,6 @@ return baseclass.extend({
 	renderAclSummaryBadge: renderAclSummaryBadge,
 	renderAclPresetButtons: renderAclPresetButtons,
 	addAcmeRenewalOptions: addAcmeRenewalOptions,
-	bindAcmeRenewalLinkage: bindAcmeRenewalLinkage,
 	openAcmeIssueModal: openAcmeIssueModal,
 	applyIfDirty: applyIfDirty,
 	statusSignature: statusSignature,

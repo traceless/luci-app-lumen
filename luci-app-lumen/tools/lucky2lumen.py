@@ -742,7 +742,6 @@ def convert_lucky_to_lumen(
     sec_main.opt("ddns_interval", str(ddns_interval))
     sec_main.opt("acme_auto_renew", "1")
     sec_main.opt("acme_renew_cycle", str(renew_cycle))
-    sec_main.opt("acme_renew_days", str(renew_days))
     sec_main.opt_keep_empty("acme_email", acme_email)
     sec_main.opt("tcp_idle", "300")
     sec_main.opt("udp_idle", "120")

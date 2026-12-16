@@ -303,7 +303,6 @@ return view.extend({
 		};
 
 		return m.render().then(function(formEl) {
-			api.bindAcmeRenewalLinkage(formEl, 'config');
 			var logsPane = formEl.querySelector('div[data-tab="logs"]');
 			if (logsPane) {
 				logsPane.addEventListener('cbi-tab-active', function() { loadLogsOnce(false); });
